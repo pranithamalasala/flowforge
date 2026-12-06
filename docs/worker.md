@@ -1,0 +1,3 @@
+# Worker engine
+Run migrations before starting workers. Stop workers before running the integration suite against the local development database; tests create persistent rows. Do not use a production database.
+Claims use short row-lock transactions; handlers run outside the transaction. Completion checks the lease token and expiry under a row lock. Expired attempts are recovered by polling workers. Retry delays are 2^attempt seconds, capped at 60. Execution is at least once, not exactly once. The current handlers are bounded demo functions; report generation is a stub. No heartbeat renewal yet; long-running handlers are unsupported. Strict priority may starve low-priority jobs. No authentication yet; keep API local.

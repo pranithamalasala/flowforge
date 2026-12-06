@@ -1,0 +1,103 @@
+import hashlib
+import json
+from uuid import UUID, uuid4
+from datetime import datetime
+from typing import Literal
+from fastapi import APIRouter, Header, HTTPException, Query, Response
+from pydantic import BaseModel, Field, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+from app.database import engine
+from app.models import Job, Attempt
+
+router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+class Submission(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_type: Literal["echo", "generate_report"]
+    payload: dict
+    priority: int = Field(default=0, ge=0, le=100)
+    max_attempts: int = Field(default=3, ge=1, le=10)
+
+class JobView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    job_type: str
+    status: str
+    priority: int
+    attempts: int
+    max_attempts: int
+    created_at: datetime
+    available_at: datetime
+    result: dict | None
+
+@router.post("", response_model=JobView, status_code=201)
+def submit(body: Submission, response: Response,
+           idempotency_key: str | None = Header(default=None, min_length=1, max_length=128)):
+    data = body.model_dump()
+    encoded = json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if len(encoded.encode()) > 65536:
+        raise HTTPException(413, "Job payload too large")
+    digest = hashlib.sha256(encoded.encode()).hexdigest()
+    with Session(engine) as session, session.begin():
+        stmt = insert(Job).values(id=uuid4(), **data, idempotency_key=idempotency_key, request_hash=digest)
+        if idempotency_key is not None:
+            stmt = stmt.on_conflict_do_nothing(index_elements=[Job.idempotency_key])
+        job = session.execute(stmt.returning(Job)).scalar_one_or_none()
+        if job is None:
+            job = session.scalar(select(Job).where(Job.idempotency_key == idempotency_key))
+            if job.request_hash != digest:
+                raise HTTPException(409, "Idempotency key already used for different request")
+            response.status_code = 200
+        response.headers["Location"] = f"/jobs/{job.id}"
+        return JobView.model_validate(job)
+
+@router.get("/{job_id}", response_model=JobView)
+def get_job(job_id: UUID):
+    with Session(engine) as session:
+        job = session.get(Job, job_id)
+        if job is None:
+            raise HTTPException(404, "Job not found")
+        return JobView.model_validate(job)
+
+@router.get("", response_model=list[JobView])
+def list_jobs(limit: int = Query(20, ge=1, le=100)):
+    with Session(engine) as session:
+        return [JobView.model_validate(job) for job in session.scalars(
+            select(Job).order_by(Job.created_at.desc(), Job.id.desc()).limit(limit))]
+
+
+class AttemptView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    number: int
+    started_at: datetime
+    finished_at: datetime | None
+    error: str | None
+
+@router.get('/{job_id}/attempts', response_model=list[AttemptView])
+def history(job_id: UUID):
+    with Session(engine) as session:
+        if session.get(Job, job_id) is None:
+            raise HTTPException(404, 'Job not found')
+        return [AttemptView.model_validate(a) for a in session.scalars(select(Attempt).where(Attempt.job_id == job_id).order_by(Attempt.number))]
+
+@router.get('/dead-letter/list', response_model=list[JobView])
+def dead_letter(limit: int = Query(20, ge=1, le=100)):
+    with Session(engine) as session:
+        return [JobView.model_validate(j) for j in session.scalars(select(Job).where(Job.status == 'FAILED').order_by(Job.created_at.desc(), Job.id.desc()).limit(limit))]
+
+@router.post('/{job_id}/replay', response_model=JobView, status_code=201)
+def replay(job_id: UUID, response: Response):
+    with Session(engine) as session, session.begin():
+        original = session.get(Job, job_id)
+        if original is None:
+            raise HTTPException(404, 'Job not found')
+        if original.status != 'FAILED':
+            raise HTTPException(409, 'Only failed jobs can be replayed')
+        job = Job(id=uuid4(), job_type=original.job_type, payload=original.payload, priority=original.priority, max_attempts=original.max_attempts, request_hash=original.request_hash)
+        session.add(job)
+        session.flush()
+        session.refresh(job)
+        response.headers['Location'] = f'/jobs/{job.id}'
+        return JobView.model_validate(job)
