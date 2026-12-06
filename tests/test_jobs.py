@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": "test-only-key"})
 BODY = {"job_type": "echo", "payload": {"message": "hello"}}
 
 def test_submit_and_read():

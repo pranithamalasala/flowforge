@@ -23,7 +23,7 @@ class Job(Base):
     lease_token = mapped_column(UUID(as_uuid=True))
     result = mapped_column(JSONB)
     __table_args__ = (
-        CheckConstraint("status IN ('PENDING','RUNNING','RETRY_WAIT','COMPLETED','FAILED')"),
+        CheckConstraint("status IN ('PENDING','RUNNING','RETRY_WAIT','COMPLETED','FAILED','CANCELLED')"),
         CheckConstraint("attempts >= 0 AND attempts <= max_attempts"),
         CheckConstraint("max_attempts BETWEEN 1 AND 10"),
         Index("ix_jobs_claim", "status", priority.desc(), "available_at", "id"),

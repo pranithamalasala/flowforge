@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from app.main import app, engine
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": "test-only-key"})
 
 def test_health():
     response = client.get('/health')
