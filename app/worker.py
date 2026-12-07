@@ -110,7 +110,8 @@ def execute(c):
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
+    from app.logging_config import configure_logging
+    configure_logging()
     while True:
         try:
             recover()

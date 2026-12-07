@@ -20,3 +20,7 @@ def readiness():
 
 from app.jobs import router
 app.include_router(router)
+
+from app.metrics import observe, metrics
+app.middleware('http')(observe)
+app.add_api_route('/metrics', metrics, include_in_schema=False)
