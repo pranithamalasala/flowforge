@@ -1,29 +1,49 @@
-# FlowForge architecture — v0.1 proposal
+# FlowForge architecture — implemented local prototype
 
-Client -> FastAPI -> PostgreSQL <- Worker processes (planned)
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> RUNNING: eligible claim
+    RETRY_WAIT --> RUNNING: backoff elapsed
+    RUNNING --> COMPLETED: valid lease and success
+    RUNNING --> RETRY_WAIT: error or expired lease, attempts remain
+    RUNNING --> FAILED: attempts exhausted
+    PENDING --> CANCELLED
+    RETRY_WAIT --> CANCELLED
+    FAILED --> [*]
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+```
 
-PostgreSQL is the durable source of truth. Redis is deferred until a measured need arises.
+Replay creates a separate PENDING job; the original FAILED record remains unchanged.
 
-## Planned lifecycle
-PENDING -> RUNNING -> COMPLETED
-RUNNING -> RETRY_WAIT -> PENDING (retryable failure with attempts remaining)
-RUNNING -> FAILED (terminal failure or attempts exhausted)
-Expired leases follow the same retry or failure rules.
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant D as PostgreSQL
+    participant W as Worker
+    C->>A: POST /jobs
+    A->>D: Insert with optional idempotency key
+    D-->>A: Job record
+    A-->>C: Job UUID
+    W->>D: Lock eligible row, set lease and attempt
+    D-->>W: Commit claim
+    Note over W: Execute outside transaction
+    W->>D: Renew lease every 5 seconds while running
+    W->>D: Validate token and lease, commit outcome
+    C->>A: GET /jobs/id
+    A->>D: Read state
+    A-->>C: Status and result
+```
 
-## Proposed schema (not implemented yet)
-Jobs: UUID id, job_type, JSONB payload, status, attempt_count, max_attempts,
-available_at, lease_expires_at, lease_token, created_at, updated_at, result, last_error.
-Attempts: job_id, attempt_number, worker_id, started_at, finished_at, outcome, error.
-Use timezone-aware timestamps, status constraints, a foreign key, and unique (job_id, attempt_number).
-Index eligible jobs by availability and expired running jobs by lease expiry.
+## Source map
 
-## Reliability contract
-Claim jobs atomically with short transactions and FOR UPDATE SKIP LOCKED.
-Execute outside the claim transaction. Use lease tokens to fence stale completion updates.
-At-least-once execution, not exactly-once side effects. Handlers must be idempotent.
-Only registered, trusted job types will be accepted.
+- `app/jobs.py`: submission validation, request hash, conflict handling, queries, cancellation and replay.
+- `app/models.py` and `migrations/`: durable jobs and attempt records.
+- `app/worker.py`: claim, execute, renew, finish, recover. Claims order by descending priority, then availability and UUID. Each worker runs one handler at a time; idle polling is 0.5 seconds. Lease duration is 30 seconds. Recovery processes up to 100 expired jobs per iteration.
+- `app/security.py`: constant-time API key comparison and locked process-local fixed-window rate limit.
+- `app/metrics.py`: HTTP counter/histogram and database-backed status and finished-attempt gauges.
+- `flowforge_sdk/`: HTTP client and CLI; `tools/benchmark.py`: concurrent submission and polling.
 
-## Current milestone
-Health and readiness endpoints, local PostgreSQL, container setup and smoke tests.
-No job submission or worker implementation yet. Local development credentials only;
-production authentication, secrets and deployment are future milestones.
+Retries transition directly from RETRY_WAIT to RUNNING when eligible. Backoff is min(60, 2**attempts) seconds multiplied by random jitter between 0.8 and 1.0. Fencing protects database completion, not external side effects.
