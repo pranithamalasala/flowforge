@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import String, Integer, DateTime, CheckConstraint, Index, ForeignKey, func
+from sqlalchemy import String, Integer, DateTime, CheckConstraint, Index, ForeignKey, func, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import DeclarativeBase, mapped_column
 
@@ -27,6 +27,8 @@ class Job(Base):
         CheckConstraint("attempts >= 0 AND attempts <= max_attempts"),
         CheckConstraint("max_attempts BETWEEN 1 AND 10"),
         Index("ix_jobs_claim", "status", priority.desc(), "available_at", "id"),
+        Index("ix_jobs_eligible", priority.desc(), "available_at", "id", postgresql_where=text("status IN ('PENDING','RETRY_WAIT') AND attempts < max_attempts")),
+        Index("ix_jobs_expired", "lease_until", postgresql_where=text("status = 'RUNNING'")),
     )
 
 class Attempt(Base):

@@ -51,7 +51,11 @@ def main():
 
     p.add_argument('--output', type=Path)
     p.add_argument('--workers', type=int, help='Worker count label; does not scale Docker')
+    p.add_argument('--workload', choices=['echo', 'cpu_hash'], default='echo')
+    p.add_argument('--rounds', type=int, default=100000)
     a = p.parse_args()
+    if not 1 <= a.rounds <= 1000000:
+        p.error('Invalid rounds')
 
     if (
         not 1 <= a.jobs <= 1000
@@ -80,8 +84,10 @@ def main():
                 job = api.submit(
                     {
                         'message': f'benchmark-{run}-{i}',
-                        'delay_seconds': a.delay
+                        'delay_seconds': a.delay,
+                        **({'rounds': a.rounds} if a.workload == 'cpu_hash' else {})
                     },
+                    job_type=a.workload,
                     idempotency_key=f'{run}-{i}'
                 )
 
@@ -186,6 +192,8 @@ def main():
     # Generate benchmark report
     report = {
         'run_id': run,
+        'workload': a.workload,
+        'rounds': a.rounds if a.workload == 'cpu_hash' else None,
         'workers_label': a.workers,
         'database_timing': timing_summary(timings),
         'timing_errors': timing_errors,

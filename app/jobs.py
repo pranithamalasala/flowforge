@@ -29,7 +29,7 @@ router = APIRouter(
 class Submission(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    job_type: Literal["echo", "generate_report"]
+    job_type: Literal["echo", "generate_report", "cpu_hash"]
     payload: dict
     scheduled_at: datetime | None = None
     priority: int = Field(default=0, ge=0, le=100)

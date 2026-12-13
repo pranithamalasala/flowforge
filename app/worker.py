@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import random
 import threading
@@ -5,7 +6,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
 from app.database import engine
 from app.models import Job, Attempt
@@ -22,7 +23,7 @@ class Claim:
 
 def claim(lease_seconds=30, job_id=None):
     with Session(engine) as s, s.begin():
-        q = select(Job).where(Job.status.in_(['PENDING','RETRY_WAIT']), Job.available_at <= func.now(), Job.attempts < Job.max_attempts)
+        q = select(Job).where(text("status IN ('PENDING','RETRY_WAIT') AND attempts < max_attempts"), Job.available_at <= func.now())
         if job_id is not None:
             q = q.where(Job.id == job_id)
         job = s.scalar(q.order_by(Job.priority.desc(), Job.available_at, Job.id).limit(1).with_for_update(skip_locked=True))
@@ -85,7 +86,7 @@ def heartbeat(claimed, stop):
 
 def recover(job_id=None):
     with Session(engine) as s, s.begin():
-        q = select(Job).where(Job.status == 'RUNNING', Job.lease_until <= func.now())
+        q = select(Job).where(text("status = 'RUNNING'"), Job.lease_until <= func.now())
         if job_id is not None:
             q = q.where(Job.id == job_id)
         jobs = list(s.scalars(q.order_by(Job.lease_until).limit(100).with_for_update(skip_locked=True)))
@@ -99,9 +100,18 @@ def execute(c):
     delay = c.payload.get('delay_seconds', 0)
     if type(delay) not in (int, float) or not 0 <= delay <= 120:
         raise ValueError('Invalid delay')
-    time.sleep(delay)
+    if delay:
+        time.sleep(delay)
     if c.payload.get('simulate_failure') is True:
         raise ValueError('Simulated handler failure')
+    if c.kind == 'cpu_hash':
+        rounds = c.payload.get('rounds', 100000)
+        if type(rounds) is not int or not 1 <= rounds <= 1000000:
+            raise ValueError('Invalid hash rounds')
+        digest = b'flowforge'
+        for _ in range(rounds):
+            digest = hashlib.sha256(digest).digest()
+        return {'digest': digest.hex(), 'rounds': rounds}
     if c.kind == 'echo':
         return {'echo': c.payload}
     if c.kind == 'generate_report':
@@ -112,13 +122,19 @@ def execute(c):
 def main():
     from app.logging_config import configure_logging
     configure_logging()
+    next_recovery = 0.0
+    idle = 0.05
     while True:
         try:
-            recover()
+            if time.monotonic() >= next_recovery:
+                recover()
+                next_recovery = time.monotonic() + 2.0
             c = claim()
             if c is None:
-                time.sleep(0.5)
+                time.sleep(idle)
+                idle = min(0.5, idle * 2)
                 continue
+            idle = 0.05
             log.info('claimed job=%s', c.id)
             stop = threading.Event()
             thread = threading.Thread(target=heartbeat, args=(c, stop), daemon=True)
