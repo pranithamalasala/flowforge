@@ -16,3 +16,10 @@ class FlowForge:
     def stats(self): return self.request('GET', '/jobs/stats')
     def cancel(self, job_id): return self.request('POST', f'/jobs/{job_id}/cancel')
     def attempts(self, job_id): return self.request('GET', f'/jobs/{job_id}/attempts')
+
+    def batch_status(self, job_ids):
+        return self.request(
+            'POST',
+            '/jobs/batch-status',
+            json={'job_ids': [str(j) for j in job_ids]}
+        )
