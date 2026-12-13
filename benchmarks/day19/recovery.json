@@ -1,0 +1,180 @@
+{
+  "worker_crash": {
+    "job": {
+      "id": "b0215898-8cd0-4d56-9525-4b5858b87fe5",
+      "job_type": "echo",
+      "status": "COMPLETED",
+      "priority": 0,
+      "attempts": 2,
+      "max_attempts": 3,
+      "created_at": "2026-12-13T18:21:37.690791Z",
+      "available_at": "2026-12-13T18:22:12.696434Z",
+      "result": {
+        "echo": {
+          "delay_seconds": 40
+        }
+      }
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "started_at": "2026-12-13T18:21:39.002327Z",
+        "finished_at": "2026-12-13T18:22:10.726639Z",
+        "error": "Lease expired"
+      },
+      {
+        "number": 2,
+        "started_at": "2026-12-13T18:22:12.765850Z",
+        "finished_at": "2026-12-13T18:22:54.716665Z",
+        "error": null
+      }
+    ],
+    "elapsed_seconds": 72.33985683699939
+  },
+  "heartbeat": {
+    "job": {
+      "id": "26725765-30f7-4f74-b70d-dad7a76003af",
+      "job_type": "echo",
+      "status": "COMPLETED",
+      "priority": 0,
+      "attempts": 1,
+      "max_attempts": 3,
+      "created_at": "2026-12-13T18:22:56.198145Z",
+      "available_at": "2026-12-13T18:22:56.198145Z",
+      "result": {
+        "echo": {
+          "delay_seconds": 40
+        }
+      }
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "started_at": "2026-12-13T18:22:56.523201Z",
+        "finished_at": "2026-12-13T18:23:40.431417Z",
+        "error": null
+      }
+    ],
+    "elapsed_seconds": 42.26481046000026
+  },
+  "retry_exhaustion": {
+    "job": {
+      "id": "26dfa337-f55f-431e-96ac-b51157bc7ec0",
+      "job_type": "echo",
+      "status": "FAILED",
+      "priority": 0,
+      "attempts": 3,
+      "max_attempts": 3,
+      "created_at": "2026-12-13T18:23:42.356127Z",
+      "available_at": "2026-12-13T18:23:48.928159Z",
+      "result": null
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "started_at": "2026-12-13T18:23:42.725773Z",
+        "finished_at": "2026-12-13T18:23:42.736901Z",
+        "error": "ValueError: handler failed"
+      },
+      {
+        "number": 2,
+        "started_at": "2026-12-13T18:23:45.025429Z",
+        "finished_at": "2026-12-13T18:23:45.035700Z",
+        "error": "ValueError: handler failed"
+      },
+      {
+        "number": 3,
+        "started_at": "2026-12-13T18:23:49.356027Z",
+        "finished_at": "2026-12-13T18:23:49.365351Z",
+        "error": "ValueError: handler failed"
+      }
+    ],
+    "elapsed_seconds": 8.11059281300004
+  },
+  "dead_letter_replay": {
+    "job": {
+      "id": "df31b80c-e58f-4f85-9b1e-4ccc8ec1d07b",
+      "job_type": "echo",
+      "status": "FAILED",
+      "priority": 0,
+      "attempts": 3,
+      "max_attempts": 3,
+      "created_at": "2026-12-13T18:23:50.520831Z",
+      "available_at": "2026-12-13T18:23:56.444854Z",
+      "result": null
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "started_at": "2026-12-13T18:23:50.640969Z",
+        "finished_at": "2026-12-13T18:23:50.653264Z",
+        "error": "ValueError: handler failed"
+      },
+      {
+        "number": 2,
+        "started_at": "2026-12-13T18:23:52.941716Z",
+        "finished_at": "2026-12-13T18:23:52.955806Z",
+        "error": "ValueError: handler failed"
+      },
+      {
+        "number": 3,
+        "started_at": "2026-12-13T18:23:56.772093Z",
+        "finished_at": "2026-12-13T18:23:56.787219Z",
+        "error": "ValueError: handler failed"
+      }
+    ],
+    "elapsed_seconds": 8.169656346999545
+  },
+  "idempotency": {
+    "job": {
+      "id": "96459a0f-16fb-4f8f-99b6-5d8980b7dc70",
+      "job_type": "echo",
+      "status": "COMPLETED",
+      "priority": 0,
+      "attempts": 1,
+      "max_attempts": 3,
+      "created_at": "2026-12-13T18:23:58.690801Z",
+      "available_at": "2026-12-13T18:23:58.690801Z",
+      "result": {
+        "echo": {
+          "message": "duplicate"
+        }
+      }
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "started_at": "2026-12-13T18:23:59.082213Z",
+        "finished_at": "2026-12-13T18:23:59.099381Z",
+        "error": null
+      }
+    ],
+    "elapsed_seconds": 2.0591291109994927
+  },
+  "database_restart": {
+    "job": {
+      "id": "674df7e0-9ce5-4cba-88af-d3fcb3b02ce7",
+      "job_type": "echo",
+      "status": "COMPLETED",
+      "priority": 0,
+      "attempts": 1,
+      "max_attempts": 3,
+      "created_at": "2026-12-13T18:24:00.751410Z",
+      "available_at": "2026-12-13T18:24:00.751410Z",
+      "result": {
+        "echo": {
+          "delay_seconds": 40
+        }
+      }
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "started_at": "2026-12-13T18:24:00.881188Z",
+        "finished_at": "2026-12-13T18:24:44.791161Z",
+        "error": null
+      }
+    ],
+    "elapsed_seconds": 40.01979032299914
+  }
+}
