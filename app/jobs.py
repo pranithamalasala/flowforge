@@ -194,6 +194,26 @@ def batch_status(body: BatchStatusRequest):
         }
 
 
+@router.post("/batch-timing")
+def batch_timing(body: BatchStatusRequest):
+    first = (select(Attempt.job_id, func.min(Attempt.started_at).label("first_started"))
+             .where(Attempt.job_id.in_(body.job_ids))
+             .group_by(Attempt.job_id).subquery())
+    with Session(engine) as session:
+        rows = session.execute(
+            select(Job.id, Job.created_at, first.c.first_started,
+                   Attempt.started_at, Attempt.finished_at)
+            .join(first, first.c.job_id == Job.id)
+            .join(Attempt, (Attempt.job_id == Job.id) & (Attempt.number == Job.attempts))
+            .where(Job.id.in_(body.job_ids), Job.status == "COMPLETED",
+                   Attempt.finished_at.is_not(None))
+        ).all()
+        return {"timings": {str(r[0]): {
+            "created_at": r[1], "first_started_at": r[2],
+            "final_started_at": r[3], "finished_at": r[4]
+        } for r in rows}}
+
+
 # Cancel a job
 @router.post("/{job_id}/cancel", response_model=JobView)
 def cancel(job_id: UUID):

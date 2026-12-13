@@ -23,3 +23,6 @@ class FlowForge:
             '/jobs/batch-status',
             json={'job_ids': [str(j) for j in job_ids]}
         )
+
+    def batch_timing(self, job_ids):
+        return self.request("POST", "/jobs/batch-timing", json={"job_ids": [str(j) for j in job_ids]})

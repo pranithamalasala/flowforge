@@ -4,6 +4,8 @@ import math
 import os
 import time
 import uuid
+from datetime import datetime
+from pathlib import Path
 
 from concurrent.futures import ThreadPoolExecutor
 from flowforge_sdk import FlowForge
@@ -19,6 +21,25 @@ def percentile(values, p):
     ]
 
 
+def timing_summary(timings):
+    queue, execution, total, created, finished = [], [], [], [], []
+    for row in timings.values():
+        c, s, a, e = [datetime.fromisoformat(row[k]) for k in
+                     ('created_at', 'first_started_at', 'final_started_at', 'finished_at')]
+        queue.append((s-c).total_seconds()*1000)
+        execution.append((e-a).total_seconds()*1000)
+        total.append((e-c).total_seconds()*1000)
+        created.append(c)
+        finished.append(e)
+    def stats(values):
+        return {f'p{int(p*100)}': percentile(values,p) for p in (.5,.95,.99)}
+    span = (max(finished)-min(created)).total_seconds() if created else None
+    return {'samples': len(total), 'queue_wait_ms': stats(queue),
+            'final_attempt_ms': stats(execution), 'end_to_end_ms': stats(total),
+            'db_window_seconds': span,
+            'db_completed_per_second': len(total)/span if span and span > 0 else None}
+
+
 def main():
     p = argparse.ArgumentParser()
 
@@ -28,6 +49,8 @@ def main():
     p.add_argument('--url', default='http://127.0.0.1:8000')
     p.add_argument('--delay', type=float, default=0.1)
 
+    p.add_argument('--output', type=Path)
+    p.add_argument('--workers', type=int, help='Worker count label; does not scale Docker')
     a = p.parse_args()
 
     if (
@@ -85,6 +108,7 @@ def main():
         }
 
         accepted = len(pending)
+        completed_ids = []
         completed = 0
         failed = 0
         poll_errors = 0
@@ -132,6 +156,8 @@ def main():
                     ):
                         pending.remove(job_id)
 
+                        if status == 'COMPLETED':
+                            completed_ids.append(job_id)
                         completed += status == 'COMPLETED'
                         failed += status != 'COMPLETED'
 
@@ -141,7 +167,15 @@ def main():
                 if remaining > 0:
                     time.sleep(min(0.5, remaining))
 
-    elapsed = time.monotonic() - start
+        elapsed = time.monotonic() - start
+        timings = {}
+        timing_errors = 0
+        for i in range(0, len(completed_ids), 100):
+            try:
+                timings.update(api.batch_timing(completed_ids[i:i+100])['timings'])
+            except httpx.HTTPError:
+                timing_errors += 1
+
 
     latencies = [
         r[1]
@@ -152,6 +186,10 @@ def main():
     # Generate benchmark report
     report = {
         'run_id': run,
+        'workers_label': a.workers,
+        'database_timing': timing_summary(timings),
+        'timing_errors': timing_errors,
+        'missing_timings': completed - len(timings),
         'requested': a.jobs,
         'delay_seconds': a.delay,
         'concurrency': a.concurrency,
@@ -187,7 +225,13 @@ def main():
             completed / elapsed
     }
 
-    print(json.dumps(report, indent=2))
+    text = json.dumps(report, indent=2)
+    print(text)
+    if a.output:
+        a.output.parent.mkdir(parents=True, exist_ok=True)
+        a.output.write_text(text + '\n', encoding='utf-8')
+    if completed != a.jobs or poll_errors or missing_statuses or timing_errors or len(timings) != completed:
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,46 @@
+{
+  "run_id": "284f89d12c4246e28f80a8768a78dae0",
+  "workers_label": 5,
+  "database_timing": {
+    "samples": 1000,
+    "queue_wait_ms": {
+      "p50": 7864.366999999999,
+      "p95": 16686.567,
+      "p99": 17406.113999999998
+    },
+    "final_attempt_ms": {
+      "p50": 117.64,
+      "p95": 125.692,
+      "p99": 142.499
+    },
+    "end_to_end_ms": {
+      "p50": 7980.668,
+      "p95": 16804.97,
+      "p99": 17523.411
+    },
+    "db_window_seconds": 29.580913,
+    "db_completed_per_second": 33.80558267420617
+  },
+  "timing_errors": 0,
+  "missing_timings": 0,
+  "requested": 1000,
+  "delay_seconds": 0.1,
+  "concurrency": 10,
+  "accepted": 1000,
+  "submission_errors": [],
+  "submission_seconds": 12.073803953000152,
+  "accepted_per_second": 82.82393882596675,
+  "submission_latency_ms": {
+    "p50": 116.64037199989252,
+    "p95": 184.09180999969976,
+    "p99": 217.35946299986608
+  },
+  "completed": 1000,
+  "failed_or_cancelled": 0,
+  "unresolved": 0,
+  "poll_errors": 0,
+  "batch_requests": 108,
+  "missing_statuses": 0,
+  "elapsed_seconds": 28.564556756,
+  "observed_completed_per_second": 35.00841999902377
+}
